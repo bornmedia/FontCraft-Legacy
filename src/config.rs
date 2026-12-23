@@ -32,6 +32,8 @@ pub enum Theme {
 pub enum ViewMode {
     List,
     Grid,
+    /// one line per font: its name, set in the font itself
+    Names,
 }
 
 /// The choices for a font's one-page print sheet (Print tab of the font panel).

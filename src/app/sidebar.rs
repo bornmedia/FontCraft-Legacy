@@ -635,6 +635,8 @@ impl FontCraftApp {
         if self.cfg.folders.is_empty() {
             Self::hint_line(ui, p, "Drop a folder of fonts here\nor press + to add one");
         }
+        // Some(true): fold every folder, Some(false): unfold every folder (Shift-click on an arrow)
+        let mut fold_all: Option<bool> = None;
         for ni in 0..self.nodes.len() {
             let n = &self.nodes[ni];
             if n.ancestors.iter().any(|a| self.cfg.collapsed.contains(&format!("dir:{}", self.nodes[*a].path.display()))) {
@@ -668,8 +670,13 @@ impl FontCraftApp {
                 self.view == v,
                 if kids { Some(is_open) } else { None },
             );
+            let a = a.map(|a| a.on_hover_text("Shift-click: fold or unfold all folders"));
             if a.map(|a| a.clicked()).unwrap_or(false) {
-                if is_open {
+                // Shift- (or Alt-) click: every folder with sub-folders folds or unfolds at once
+                let all = ui.input(|i| i.modifiers.shift || i.modifiers.alt);
+                if all {
+                    fold_all = Some(is_open);
+                } else if is_open {
                     self.cfg.collapsed.insert(key.clone());
                 } else {
                     self.cfg.collapsed.remove(&key);
@@ -728,6 +735,19 @@ impl FontCraftApp {
                     }
                 }
             });
+        }
+        if let Some(fold) = fold_all {
+            for n in &self.nodes {
+                if !n.has_children {
+                    continue;
+                }
+                let key = format!("dir:{}", n.path.display());
+                if fold {
+                    self.cfg.collapsed.insert(key);
+                } else {
+                    self.cfg.collapsed.remove(&key);
+                }
+            }
         }
     }
 }

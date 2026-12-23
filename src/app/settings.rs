@@ -237,6 +237,7 @@ impl FontCraftApp {
             for (m, l, k) in [
                 (config::ViewMode::List, "List", shortcuts::Cmd::ListView),
                 (config::ViewMode::Grid, "Tiles", shortcuts::Cmd::TileView),
+                (config::ViewMode::Names, "Names", shortcuts::Cmd::NamesView),
             ] {
                 if ui.selectable_label(self.cfg.view_mode == m, l).on_hover_text(shortcuts::label(k)).clicked() {
                     self.cfg.view_mode = m;

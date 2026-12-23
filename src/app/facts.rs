@@ -90,7 +90,8 @@ impl FontCraftApp {
     /// While searching: the one or two best matching collections, tags and folders, above the
     /// fonts (which keep their order). Nothing when none of them matches.
     pub(super) fn search_groups(&mut self, ui: &mut Ui, p: &Pal, acts: &mut Vec<Action>) {
-        let q = self.search.trim().to_lowercase();
+        // only the plain part of a search with formulas ("260256" of "260256-arial")
+        let q = super::query::parse(&self.search.trim().to_lowercase()).base.join(" ");
         if q.is_empty() || !self.cfg.search_groups {
             return;
         }

@@ -26,6 +26,7 @@ pub enum Cmd {
     Escape,
     ListView,
     TileView,
+    NamesView,
     Bigger,
     Smaller,
     ResetSize,
@@ -72,8 +73,8 @@ const APP: &str = "FontCraft";
 /// Every shortcut. Several keys for the same command are shown together ("or").
 /// The ones with Shift come before the same letter without it, so they win.
 pub const ALL: &[Shortcut] = &[
-    sc(Cmd::Activate, M::CmdShift, Key::A, FONTS, "Activate the selected fonts"),
-    sc(Cmd::Deactivate, M::CmdShift, Key::D, FONTS, "Deactivate the selected fonts"),
+    sc(Cmd::Activate, M::CmdShift, Key::A, FONTS, "Activate the selected fonts (none selected: all in the chosen folder, collection or tag)"),
+    sc(Cmd::Deactivate, M::CmdShift, Key::D, FONTS, "Deactivate the selected fonts (none selected: all in the chosen folder, collection or tag)"),
     sc(Cmd::Toggle, M::None, Key::Space, FONTS, "Switch the selected fonts on or off"),
     sc(Cmd::Delete, M::None, Key::Delete, FONTS, "Delete the selected fonts… (asks first)"),
     sc(Cmd::Delete, M::Cmd, Key::Backspace, FONTS, "Delete the selected fonts… (asks first)"),
@@ -92,6 +93,7 @@ pub const ALL: &[Shortcut] = &[
     sc(Cmd::Escape, M::None, Key::Escape, SELECT, "Clear the selection and close the details"),
     sc(Cmd::ListView, M::Cmd, Key::Num1, VIEW, "List view"),
     sc(Cmd::TileView, M::Cmd, Key::Num2, VIEW, "Tile view"),
+    sc(Cmd::NamesView, M::Cmd, Key::Num3, VIEW, "Names view (just the font names, each in its font)"),
     sc(Cmd::Bigger, M::Cmd, Key::Plus, VIEW, "Bigger previews"),
     sc(Cmd::Bigger, M::Cmd, Key::Equals, VIEW, "Bigger previews"),
     sc(Cmd::Smaller, M::Cmd, Key::Minus, VIEW, "Smaller previews"),

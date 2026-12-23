@@ -253,6 +253,10 @@ impl FontCraftApp {
                 self.cfg.view_mode = config::ViewMode::Grid;
                 self.dirty = true;
             }
+            if icon_button(ui, &p, sz, Icon::Names, self.cfg.view_mode == config::ViewMode::Names, "Names view: just the font names, each set in its font").clicked() {
+                self.cfg.view_mode = config::ViewMode::Names;
+                self.dirty = true;
+            }
             let (r, resp) = ui.allocate_exact_size(vec2(40.0, 28.0), Sense::click());
             if resp.hovered() {
                 ui.painter().rect_filled(r, CornerRadius::same(6), p.hover);
@@ -413,6 +417,7 @@ impl FontCraftApp {
                 match self.cfg.view_mode {
                     config::ViewMode::List => self.list_view(ui, acts),
                     config::ViewMode::Grid => self.grid_view(ui, acts),
+                    config::ViewMode::Names => self.names_view(ui, acts),
                 }
             });
     }
@@ -686,6 +691,84 @@ impl FontCraftApp {
                     } else {
                         p.weak
                     };
+                    ui.painter().text(hr.center(), Align2::CENTER_CENTER, "❤", FontId::proportional(12.0), c);
+                }
+                if hresp.on_hover_text(if fav { "Remove from favorites" } else { "Add to favorites" }).clicked() {
+                    acts.push(Action::ToggleFavorite(vec![fi]));
+                }
+                if !fam.system {
+                    let tip = if state.0 == state.1 { "Active in all apps – click to switch off" } else { "Click to activate (Word, Photoshop, Affinity…)" };
+                    if dresp.on_hover_text(tip).clicked() {
+                        acts.push(Action::SetFamilies(self.targets(fi), state.0 != state.1));
+                    }
+                }
+                self.row_interactions(ui, &resp, fi, acts);
+            }
+        });
+        self.list_scroll = (out.state.offset.y, out.inner_rect.height());
+    }
+
+    /// The names view: one compact line per font – its activation dot and its name, set in the font
+    /// itself (like a simple font viewer). The size slider sets the size of the names.
+    fn names_view(&mut self, ui: &mut Ui, acts: &mut Vec<Action>) {
+        let p = self.p();
+        let size = (self.cfg.preview_size * 0.6).clamp(12.0, 64.0);
+        let row_h = (size * 1.45 + 6.0).round();
+        let (bg, fg) = self.preview_colors();
+        let n = self.visible.len();
+        let area = self.follow_area("names", row_h, 1);
+        let out = area.show_rows(ui, row_h, n, |ui, range| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for i in range {
+                let fi = self.visible[i];
+                let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), row_h), Sense::hover());
+                let id = Id::new(("namerow", fi));
+                let resp = ui.interact(rect, id, Sense::click_and_drag());
+                let selected = self.selected.contains(&fi);
+                let painter = ui.painter_at(rect);
+                if let Some(bg) = bg {
+                    painter.rect_filled(rect, CornerRadius::ZERO, bg);
+                }
+                let band = rect.shrink2(vec2(6.0, 1.0));
+                if selected {
+                    painter.rect_filled(band, CornerRadius::same(6), if bg.is_some() { p.accent.gamma_multiply(0.35) } else { p.sel });
+                } else if resp.hovered() && bg.is_none() {
+                    painter.rect_filled(band, CornerRadius::same(6), p.hover);
+                }
+                let fam = &self.families[fi];
+                let face = &self.faces[fam.primary];
+                let hcol = if bg.is_some() { fg } else { p.text };
+                let state = self.fam_state(fi);
+                let dc = pos2(rect.left() + 22.0, rect.center().y);
+                let dresp = ui.interact(Rect::from_center_size(dc, vec2(16.0, 16.0)), id.with("dot"), Sense::click());
+                let pp = Pal { text: hcol, ..p };
+                paint_dot(&painter, dc, state, &pp, if dresp.hovered() { 4.6 } else { 4.0 });
+                let x = dc.x + 16.0;
+                let name_rect = Rect::from_min_max(pos2(x, rect.top()), pos2(rect.right() - 160.0, rect.bottom()));
+                let np = ui.painter_at(name_rect);
+                // the name in the font itself; while it loads (or if it can't show its own name), in
+                // the interface font
+                let own = self.loader.family(face.id, &face.meta.path, face.meta.index);
+                let shows_name = own.is_some() && self.shaped.coverage(&face.meta.path, face.meta.index, &fam.name) >= 1.0;
+                match own {
+                    Some(ff) if shows_name => {
+                        np.text(pos2(x, rect.center().y), Align2::LEFT_CENTER, &fam.name, FontId::new(size, ff), fg);
+                    }
+                    _ => {
+                        np.text(pos2(x, rect.center().y), Align2::LEFT_CENTER, &fam.name, FontId::proportional(size * 0.8), hcol.gamma_multiply(0.7));
+                    }
+                }
+                // small facts on the right: styles and format (and the folder of a copy)
+                let mut info = format!("{}  {}", fam.faces.len(), fam.ext);
+                if fam.twin && !fam.place.is_empty() {
+                    info = format!("{}  ·  {info}", fam.place);
+                }
+                painter.text(pos2(rect.right() - 44.0, rect.center().y), Align2::RIGHT_CENTER, info, FontId::proportional(10.5), hcol.gamma_multiply(0.5));
+                let fav = self.cfg.favorites.contains(&fam.name);
+                let hr = Rect::from_center_size(pos2(rect.right() - 24.0, rect.center().y), vec2(20.0, 18.0));
+                let hresp = ui.interact(hr, id.with("heart"), Sense::click());
+                if fav || resp.hovered() || hresp.hovered() {
+                    let c = if fav { p.heart } else if hresp.hovered() { p.heart.gamma_multiply(0.7) } else { p.weak };
                     ui.painter().text(hr.center(), Align2::CENTER_CENTER, "❤", FontId::proportional(12.0), c);
                 }
                 if hresp.on_hover_text(if fav { "Remove from favorites" } else { "Add to favorites" }).clicked() {

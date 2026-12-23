@@ -59,6 +59,7 @@ pub(super) enum Icon {
     Rocket,
     Import,
     Copies,
+    Names,
 }
 
 pub(super) fn paint_icon(painter: &Painter, r: Rect, icon: Icon, col: Color32, bg: Color32) {
@@ -196,6 +197,14 @@ pub(super) fn paint_icon(painter: &Painter, r: Rect, icon: Icon, col: Color32, b
             painter.line_segment([c + vec2(-3.5, -2.5), c + vec2(0.0, 1.0)], s);
             painter.line_segment([c + vec2(3.5, -2.5), c + vec2(0.0, 1.0)], s);
             painter.add(egui::Shape::line(vec![c + vec2(-7.0, 1.0), c + vec2(-7.0, 6.0), c + vec2(7.0, 6.0), c + vec2(7.0, 1.0)], s));
+        }
+        Icon::Names => {
+            // three short lines of names
+            for (k, w) in [(0, 14.0), (1, 10.0), (2, 12.0)] {
+                let y = c.y - 5.0 + k as f32 * 5.0;
+                painter.circle_filled(pos2(c.x - 8.0, y), 1.3, col);
+                painter.hline(c.x - 5.0..=c.x - 5.0 + w, y, Stroke::new(1.6_f32, col));
+            }
         }
         Icon::Copies => {
             // two sheets, one behind the other

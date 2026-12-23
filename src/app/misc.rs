@@ -17,6 +17,16 @@ impl FontCraftApp {
         for cmd in shortcuts::pressed(ctx, typing) {
             match cmd {
                 Cmd::Activate | Cmd::Deactivate if !sel.is_empty() => acts.push(Action::SetFamilies(sel.clone(), cmd == Cmd::Activate)),
+                // nothing selected, but a folder, collection, tag or smart filter chosen in the
+                // sidebar: the shortcut switches all its fonts on or off (like its dot)
+                Cmd::Activate | Cmd::Deactivate
+                    if sel.is_empty() && matches!(self.view, View::Folder(_) | View::Collection(_) | View::Tag(_) | View::Smart(_)) =>
+                {
+                    let all = self.families_in_view(&self.view.clone());
+                    if !all.is_empty() {
+                        acts.push(Action::SetFamilies(all, cmd == Cmd::Activate));
+                    }
+                }
                 Cmd::Toggle if !sel.is_empty() => {
                     let any_inactive = sel.iter().any(|f| {
                         let (a, n) = self.fam_state(*f);
@@ -73,8 +83,12 @@ impl FontCraftApp {
                         self.gsel = None;
                     }
                 }
-                Cmd::ListView | Cmd::TileView => {
-                    self.cfg.view_mode = if cmd == Cmd::ListView { config::ViewMode::List } else { config::ViewMode::Grid };
+                Cmd::ListView | Cmd::TileView | Cmd::NamesView => {
+                    self.cfg.view_mode = match cmd {
+                        Cmd::ListView => config::ViewMode::List,
+                        Cmd::TileView => config::ViewMode::Grid,
+                        _ => config::ViewMode::Names,
+                    };
                     self.dirty = true;
                 }
                 Cmd::Bigger | Cmd::Smaller => {

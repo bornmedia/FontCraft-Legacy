@@ -1,5 +1,28 @@
 # What's new in FontCraft
 
+## 1.4.2
+
+### Search with formulas
+* Add `-` to leave fonts out and `+` to pick among them: `260256-arial` finds everything in 260256 except Arial,
+  `260256-arial-lato` leaves out Arial and Lato, `260256+arial+lato` shows only the Arial and Lato fonts in 260256.
+* A search now also finds fonts by every folder they are in, up to your library folder – not only the folder
+  right above them.
+
+### Only one copy of a font is on at a time
+* Switching on a font in one folder switches off an active copy of the very same font in another folder (for
+  example Lato Italic in "Fixas" and in "260494"). FontCraft says so at the bottom of the window.
+
+### New: Names view
+* A third view next to List and Tiles: one compact line per font, its name set in the font itself – handy for
+  browsing a lot of fonts quickly. The size slider sets the size of the names. Shortcut: Ctrl+3 (⌘3 on a Mac).
+
+### Shortcuts for a whole folder
+* With no fonts selected, Ctrl+Shift+A / Ctrl+Shift+D (⌘⇧A / ⌘⇧D) switch on or off all fonts of the folder,
+  collection, tag or smart filter chosen in the sidebar – like clicking its dot.
+
+### Fold all folders at once
+* Shift-click (or Alt-click) the arrow of a folder in the sidebar to fold or unfold all folders at once.
+
 ## 1.4.1
 
 ### Partly active folders and families are easy to spot

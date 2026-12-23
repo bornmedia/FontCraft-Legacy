@@ -12,6 +12,7 @@ mod misc;
 mod newfolder;
 mod playground;
 mod printing;
+mod query;
 mod removal;
 mod rtl;
 mod settings;
@@ -722,6 +723,9 @@ impl FontCraftApp {
             if s.contains("sidearrow") {
                 app.demo_side = true;
             }
+            if s.contains("namesview") {
+                app.cfg.view_mode = config::ViewMode::Names;
+            }
             if s.contains("tiles") {
                 app.cfg.view_mode = config::ViewMode::Grid;
             }
@@ -1108,8 +1112,19 @@ impl FontCraftApp {
                 extra.push(' ');
                 extra.push_str(t);
             }
-            extra.push(' ');
-            extra.push_str(&fam.place);
+            // every folder it is in, up to the library folder, can be searched for ("260256")
+            let root = faces[fam.primary].folder.and_then(|k| self.cfg.folders.get(k));
+            let mut d = pm.path.parent();
+            while let Some(dir) = d {
+                if let Some(n) = dir.file_name() {
+                    extra.push(' ');
+                    extra.push_str(&n.to_string_lossy());
+                }
+                if root.map(|r| dir == r.as_path()).unwrap_or(true) {
+                    break;
+                }
+                d = dir.parent();
+            }
             fam.search_extra = extra.to_lowercase();
         }
         // the same font in several folders: each entry shows its folder
@@ -1326,7 +1341,8 @@ impl FontCraftApp {
 
     fn compute_visible(&mut self) {
         let q = self.search.trim().to_lowercase();
-        let words: Vec<&str> = q.split_whitespace().collect();
+        // "260256-arial", "260256+arial+lato": see query.rs
+        let query = query::parse(&q);
         let shape_on = self.shape_active();
         let ranges = self.shape_range;
         let script = self.script_want();
@@ -1336,9 +1352,8 @@ impl FontCraftApp {
             .filter(|i| {
                 let f = &self.families[*i];
                 let tags_hit = |w: &str| self.cfg.tags.iter().any(|(t, s)| t.to_lowercase().contains(w) && s.contains(&f.name));
-                (words.is_empty()
-                    || f.lower.contains(&q)
-                    || words.iter().all(|w| f.lower.contains(w) || f.search_extra.contains(w) || tags_hit(w)))
+                let has = |w: &str| f.lower.contains(w) || f.search_extra.contains(w) || tags_hit(w);
+                (query.is_empty() || (query.plus.is_empty() && query.minus.is_empty() && f.lower.contains(&q)) || query.matches(&has))
                     && match self.filter {
                         Filter::All => true,
                         Filter::Variable => f.variable,
@@ -1360,7 +1375,7 @@ impl FontCraftApp {
         }
         self.visible = v;
         if matches!(self.view, View::Online(_)) {
-            self.compute_gvisible(&words);
+            self.compute_gvisible(&query);
         }
     }
 
@@ -1383,7 +1398,7 @@ impl FontCraftApp {
         self.cfg.script_filter.as_deref().and_then(library::language_index)
     }
 
-    fn compute_gvisible(&mut self, words: &[&str]) {
+    fn compute_gvisible(&mut self, query: &query::Query) {
         let View::Online(prov) = self.view else { return };
         // online families: the scripts their source lists (Google); without a list, Latin only
         let script = self.script_want();
@@ -1409,7 +1424,7 @@ impl FontCraftApp {
                         || (w == "variable" && !g.axes.is_empty())
                 };
                 g.provider == prov
-                    && words.iter().all(|w| hit(w))
+                    && query.matches(&hit)
                     && self.gcategory.map(|c| g.category == c).unwrap_or(true)
                     && match self.filter {
                         Filter::All => true,
@@ -1560,6 +1575,39 @@ impl FontCraftApp {
     }
 
     fn set_paths(&mut self, paths: Vec<String>, on: bool) {
+        // Only one copy of a font can be on: switching on a copy (say, the one in folder B)
+        // switches off active copies of the very same font elsewhere (folder A).
+        if on {
+            let turning_on: BTreeSet<&String> = paths.iter().collect();
+            let keys: BTreeSet<String> = self
+                .faces
+                .iter()
+                .filter(|f| !f.system && turning_on.contains(&f.path_key))
+                .map(|f| library::font_key(&f.meta.postscript, &f.meta.full_name, &f.meta.style))
+                .collect();
+            let others: Vec<String> = self
+                .faces
+                .iter()
+                .filter(|f| {
+                    !f.system
+                        && !turning_on.contains(&f.path_key)
+                        && self.cfg.active.contains(&f.path_key)
+                        && keys.contains(&library::font_key(&f.meta.postscript, &f.meta.full_name, &f.meta.style))
+                })
+                .map(|f| f.path_key.clone())
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect();
+            if !others.is_empty() {
+                let n = others.len();
+                self.set_paths(others, false);
+                self.set_status(format!(
+                    "Switched off {n} other cop{} of the same font{} in another folder",
+                    if n == 1 { "y" } else { "ies" },
+                    if n == 1 { "" } else { "s" }
+                ));
+            }
+        }
         let mut changed = vec![];
         for p in paths {
             let had = self.cfg.active.contains(&p);
